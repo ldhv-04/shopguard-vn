@@ -102,4 +102,30 @@ describe('SettlementFileParser & ProfitLeakageReconciler (Inversion Suite)', () 
     expect(summary.totalRecoverableLeakageVnd).toBeGreaterThan(500_000);
     expect(summary.skuBreakdowns).toHaveLength(4);
   });
+
+  it('detects revenue sheet and multi-row Vietnamese header offset in seller exports', () => {
+    const wb = XLSX.utils.book_new();
+    const overviewSheet = XLSX.utils.aoa_to_sheet([['Báo cáo tổng hợp'], ['Kỳ: 11/2026']]);
+    const incomeSheet = XLSX.utils.aoa_to_sheet([
+      ['Shopee Seller Center Export'],
+      ['Shop ID', '998877'],
+      ['Từ ngày', '2026-11-01'],
+      ['Đến ngày', '2026-11-28'],
+      [],
+      ['Mã đơn hàng', 'Trạng thái đơn', 'SKU', 'Tổng giá trị đơn (GMV)', 'Phí hoa hồng', 'Thuế khấu trừ NĐ117', 'Phí hoàn hàng'],
+      ['SPX-MULTI-01', 'Đã hoàn tiền', 'SKU-Z', '800.000 ₫', '64.000', '12.000', '35.000'],
+      ['', '', '', '', '', '', ''],
+    ]);
+    XLSX.utils.book_append_sheet(wb, overviewSheet, 'Tong quan');
+    XLSX.utils.book_append_sheet(wb, incomeSheet, 'Doanh thu');
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+
+    const parsed = new SettlementFileParser().parseArrayBuffer(buf);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].orderId).toBe('SPX-MULTI-01');
+    expect(parsed[0].status).toBe('returned');
+    expect(parsed[0].grossGmvVnd).toBe(800_000);
+    expect(parsed[0].taxWithheldVnd).toBe(12_000);
+    expect(parsed[0].returnShippingFeeVnd).toBe(35_000);
+  });
 });

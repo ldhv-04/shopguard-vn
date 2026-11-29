@@ -87,15 +87,73 @@ function normalizeIsoDate(raw: unknown): string {
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
+const HEADER_TOKENS = [
+  'mã đơn',
+  'order id',
+  'order_id',
+  'ma_don',
+  'gmv',
+  'doanh thu',
+  'settlement',
+  'trạng thái',
+  'thuế',
+  'hoa hồng',
+  'thực nhận',
+];
+const TARGET_SHEET_HINTS = ['income', 'doanh thu', 'settlement', 'order', 'đơn'];
+
+function pickTargetSheetName(sheetNames: readonly string[]): string | undefined {
+  const matched = sheetNames.find((name) => {
+    const low = name.toLowerCase();
+    return TARGET_SHEET_HINTS.some((hint) => low.includes(hint));
+  });
+  return matched ?? sheetNames[0];
+}
+
+function findHeaderRowIndex(matrix: readonly (readonly unknown[])[]): number {
+  const limit = Math.min(matrix.length, 15);
+  for (let i = 0; i < limit; i++) {
+    const cells = matrix[i].map((c) => String(c ?? '').trim().toLowerCase());
+    const hits = HEADER_TOKENS.filter((tok) => cells.some((cell) => cell.includes(tok))).length;
+    if (hits >= 2) {
+      return i;
+    }
+  }
+  return 0;
+}
+
+function rowsFromMatrix(matrix: readonly (readonly unknown[])[], headerIdx: number): RawRow[] {
+  const headerCells = matrix[headerIdx] ?? [];
+  const headers = headerCells.map((cell, idx) => String(cell ?? '').trim() || `col_${idx}`);
+  const out: RawRow[] = [];
+  for (let r = headerIdx + 1; r < matrix.length; r++) {
+    const rowCells = matrix[r];
+    if (!rowCells || rowCells.every((c) => String(c ?? '').trim() === '')) {
+      continue;
+    }
+    const obj: RawRow = {};
+    for (let c = 0; c < headers.length; c++) {
+      obj[headers[c]] = rowCells[c] ?? '';
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
 export class SettlementFileParser {
   public parseArrayBuffer(buffer: ArrayBuffer, platformHint?: PlatformType): NormalizedOrder[] {
     const workbook = XLSX.read(buffer, { type: 'array' });
-    const firstSheet = workbook.SheetNames[0];
-    if (!firstSheet) {
+    const targetSheet = pickTargetSheetName(workbook.SheetNames);
+    if (!targetSheet) {
       return [];
     }
-    const sheet = workbook.Sheets[firstSheet];
-    const rows = XLSX.utils.sheet_to_json<RawRow>(sheet, { defval: '' });
+    const sheet = workbook.Sheets[targetSheet];
+    const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+    if (matrix.length === 0) {
+      return [];
+    }
+    const headerIdx = findHeaderRowIndex(matrix);
+    const rows = rowsFromMatrix(matrix, headerIdx);
     return this.parseRows(rows, platformHint);
   }
 

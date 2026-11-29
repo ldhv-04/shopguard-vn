@@ -6,16 +6,16 @@ import { SettlementFileParser } from './engine/parser';
 import { ProfitLeakageReconciler } from './engine/reconciler';
 import { generateSampleOrders } from './engine/sampleData';
 import { AnomalyTable } from './components/AnomalyTable';
+import { FaqSection } from './components/FaqSection';
 import { KpiCards } from './components/KpiCards';
+import { OrderAuditModal, type AuditPlanType } from './components/OrderAuditModal';
 import { SkuTable } from './components/SkuTable';
-
-const AUDIT_REQUEST_URL =
-  'https://github.com/ldhv-04/shopguard-vn/issues/new?title=Yeu+cau+Goi+Pro+ShopGuard+VN&body=Ten+shop%3A%0ASan+(Shopee%2FTikTok)%3A%0ASo+don%2Fthang%3A%0AZalo%2FEmail+nhan+file+doi+soat%3A';
 
 export function App() {
   const [orders, setOrders] = useState<NormalizedOrder[]>(() => generateSampleOrders(120));
   const [sourceLabel, setSourceLabel] = useState<string>('Dữ liệu mẫu 120 đơn Shopee & TikTok Shop');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [modalPlan, setModalPlan] = useState<AuditPlanType | null>(null);
 
   const summary = useMemo(() => new ProfitLeakageReconciler().analyze(orders), [orders]);
 
@@ -60,14 +60,13 @@ export function App() {
             <span className="rounded-full border border-emerald-500/30 bg-emerald-950/40 px-3 py-1 text-xs font-medium text-emerald-300">
               100% xử lý trên trình duyệt · Không tải file lên server
             </span>
-            <a
-              href={AUDIT_REQUEST_URL}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => setModalPlan('pro_299k')}
               className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-sky-400"
             >
               Đặt Gói Pro 299k/tháng
-            </a>
+            </button>
           </div>
         </div>
       </header>
@@ -132,6 +131,13 @@ export function App() {
               <li>• Xuất trọn bộ bảng kê hoàn thuế Mẫu 03/CNKD-TMĐT + danh sách đơn đòi SFR</li>
               <li>• Thanh toán VietQR · Bàn giao file trong 24 giờ</li>
             </ul>
+            <button
+              type="button"
+              onClick={() => setModalPlan('audit_99k')}
+              className="mt-4 inline-block rounded-lg bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"
+            >
+              Đặt kiểm toán 99k →
+            </button>
           </div>
           <div className="rounded-xl border border-sky-500/40 bg-sky-950/20 p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-sky-300">Gói ShopGuard Pro (Hàng tháng)</p>
@@ -141,17 +147,25 @@ export function App() {
               <li>• Cảnh báo Zalo/Telegram khi đơn hoàn sắp hết hạn SLA 48h / 7 ngày</li>
               <li>• Hỗ trợ template khiếu nại đính kèm video đóng gói AWB</li>
             </ul>
-            <a
-              href={AUDIT_REQUEST_URL}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => setModalPlan('pro_299k')}
               className="mt-4 inline-block rounded-lg bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400"
             >
               Đăng ký kiểm toán ngay →
-            </a>
+            </button>
           </div>
         </section>
+
+        <FaqSection />
       </main>
+
+      <OrderAuditModal
+        isOpen={modalPlan !== null}
+        initialPlan={modalPlan ?? 'audit_99k'}
+        summary={summary}
+        onClose={() => setModalPlan(null)}
+      />
     </div>
   );
 }
