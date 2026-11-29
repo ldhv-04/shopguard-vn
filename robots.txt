@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ldhv-04.github.io/shopguard-vn/sitemap.xml
